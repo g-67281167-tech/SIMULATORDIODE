@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Diode CRO Simulator</title>
+<style>
+  :root{
+    --bg:#e8f1ff;
+    --panel:#ffffff;
+    --ink:#1f2937;
+    --muted:#6b7280;
+    --wire:#111827;
+    --green:#39d353;
+    --red:#ef4444;
+    --amber:#f59e0b;
+    --blue:#2563eb;
+    --soft:#dbeafe;
+    --metal:#9ca3af;
+  }
+
+  *{box-sizing:border-box}
+
+  body{
+    margin:0;
+    font-family:Arial, Helvetica, sans-serif;
+    background:linear-gradient(180deg,#eef6ff,#f7fbff);
+    color:var(--ink);
+  }
+
+  header{
+    padding:18px 22px 10px;
+    text-align:center;
+  }
+
+  header h1{
+    margin:0;
+    font-size:28px;
+    letter-spacing:.2px;
+  }
+
+  header p{
+    margin:8px auto 0;
+    max-width:950px;
+    color:var(--muted);
+    line-height:1.45;
+  }
+
+  .app{
+    max-width:1250px;
+    margin:0 auto;
+    padding:14px 18px 28px;
+    display:grid;
+    grid-template-columns: 320px 1fr;
+    gap:16px;
+  }
+
+  .card{
+    background:rgba(255,255,255,.95);
+    border:1px solid #cbd5e1;
+    border-radius:18px;
+    box-shadow:0 10px 30px rgba(15,23,42,.08);
+  }
+
+  .controls{
+    padding:16px;
+  }
+
+  .controls h2{
+    font-size:19px;
+    margin:0 0 12px;
+  }
+
+  .control{
+    margin:14px 0;
+    padding:12px;
+    border:1px solid #e5e7eb;
+    border-radius:14px;
+    background:#fbfdff;
+  }
+
+  .control label{
+    display:block;
+    font-weight:700;
+    margin-bottom:8px;
+    font-size:14px;
+  }
+
+  select,input[type="range"],button{
+    width:100%;
+  }
+
+  select{
+    padding:9px 10px;
+    border:1px solid #cbd5e1;
+    border-radius:10px;
+    background:white;
+    font-size:14px;
+  }
+
+  input[type="range"]{
+    accent-color:#2563eb;
+  }
+
+  .row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    color:var(--muted);
+    font-size:13px;
+    margin-top:7px;
+  }
+
+  .value{
+    font-weight:700;
+    color:#111827;
+  }
+
+  .btnrow{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-top:14px;
+  }
+
+  button{
+    border:0;
+    border-radius:12px;
+    padding:11px 12px;
+    font-weight:700;
+    cursor:pointer;
+    color:white;
+    background:#2563eb;
+    transition:.15s transform,.15s opacity;
+  }
+
+  button.secondary{
+    background:#475569;
+  }
+
+  button:hover{transform:translateY(-1px)}
+  button:active{transform:translateY(0);opacity:.9}
+
+  .main{
+    min-width:0;
+    overflow:hidden;
+  }
+
+  .simWrap{
+    padding:14px;
+  }
+
+  canvas{
+    width:100%;
+    height:auto;
+    display:block;
+    border-radius:14px;
+    background:linear-gradient(180deg,#dcebff,#edf4ff);
+    border:1px solid #cbd5e1;
+  }
+
+  .readout{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:10px;
+    margin-top:12px;
+  }
+
+  .meter{
+    background:#f8fafc;
+    border:1px solid #e5e7eb;
+    border-radius:14px;
+    padding:10px;
+    min-height:70px;
+  }
+
+  .meter .name{
+    color:var(--muted);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.6px;
+  }
+
+  .meter .num{
+    font-size:21px;
+    font-weight:800;
+    margin-top:6px;
+  }
+
+  .note{
+    padding:12px 16px 16px;
+    color:#475569;
+    font-size:14px;
+    line-height:1.5;
+    border-top:1px solid #e5e7eb;
+  }
+
+  .note strong{color:#111827}
+
+  @media (max-width:900px){
+    .app{
+      grid-template-columns:1fr;
+    }
+    .readout{
+      grid-template-columns:repeat(2,1fr);
+    }
+  }
+
+  @media (max-width:520px){
+    header h1{font-size:22px}
+    .readout{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Diode Rectifier CRO Simulator</h1>
+  <p>
+    Change the diode direction, input source, circuit component and capacitor value.
+    Observe the input and output waveforms on the CRO screens.
+  </p>
+</header>
+
+<main class="app">
+  <section class="card controls">
+    <h2>Simulation Controls</h2>
+
+    <div class="control">
+      <label for="sourceType">Input Source</label>
+      <select id="sourceType">
+        <option value="ac">AC Source</option>
+        <option value="dc">DC Source</option>
+      </select>
+    </div>
+
+    <div class="control">
+      <label for="componentType">Circuit Component</label>
+      <select id="componentType">
+        <option value="diode">Diode</option>
+        <option value="resistor">Ordinary Resistor Only</option>
+      </select>
+      <div class="row">
+        <span>Diode is removed when ordinary resistor is selected.</span>
+      </div>
+    </div>
+
+    <div class="control" id="diodeControl">
+      <label for="diodeMode">Diode Connection</label>
+      <select id="diodeMode">
+        <option value="forward">Forward Bias / Positive Rectification</option>
+        <option value="reverse">Reverse Bias / Negative Rectification</option>
+      </select>
+    </div>
+
+    <div class="control">
+      <label for="capacitorValue">Filter Capacitor</label>
+      <select id="capacitorValue">
+        <option value="0">No Capacitor</option>
+        <option value="100">100 µF</option>
+        <option value="470">470 µF</option>
+        <option value="1000">1000 µF</option>
+        <option value="2200">2200 µF</option>
+      </select>
+    </div>
+
+    <div class="control">
+      <label for="amplitude">Source Voltage</label>
+      <input id="amplitude" type="range" min="2" max="20" step="1" value="10">
+      <div class="row">
+        <span>Peak value</span>
+        <span class="value"><span id="ampText">10</span> V</span>
+      </div>
+    </div>
+
+    <div class="control">
+      <label for="frequency">AC Frequency</label>
+      <input id="frequency" type="range" min="10" max="100" step="5" value="50">
+      <div class="row">
+        <span>For AC source only</span>
+        <span class="value"><span id="freqText">50</span> Hz</span>
+      </div>
+    </div>
+
+    <div class="control">
+      <label for="speed">Animation Speed</label>
+      <input id="speed" type="range" min="0.4" max="2.4" step="0.1" value="1">
+      <div class="row">
+        <span>Slow</span>
+        <span class="value"><span id="speedText">1.0</span>x</span>
+      </div>
+    </div>
+
+    <div class="btnrow">
+      <button id="pauseBtn">Pause</button>
+      <button id="resetBtn" class="secondary">Reset</button>
+    </div>
+  </section>
+
+  <section class="card main">
+    <div class="simWrap">
+      <canvas id="simCanvas" width="1200" height="680" aria-label="Diode circuit simulator with CRO display"></canvas>
+
+      <div class="readout">
+        <div class="meter">
+          <div class="name">Input Voltage</div>
+          <div class="num"><span id="vinText">0.00</span> V</div>
+        </div>
+        <div class="meter">
+          <div class="name">Output Voltage</div>
+          <div class="num"><span id="voutText">0.00</span> V</div>
+        </div>
+        <div class="meter">
+          <div class="name">Output Current</div>
+          <div class="num"><span id="iText">0.00</span> mA</div>
+        </div>
+        <div class="meter">
+          <div class="name">Bulb Status</div>
+          <div class="num"><span id="bulbText">OFF</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Learning idea:</strong>
+      A forward-biased diode allows one half of an AC waveform to pass.
+      A reverse-biased diode allows the opposite half to pass.
+      A capacitor connected across the load smooths the rectified output.
+      A larger capacitance gives a smoother output with less ripple.
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const canvas = document.getElementById("simCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const sourceType = document.getElementById("sourceType");
+  const componentType = document.getElementById("componentType");
+  const diodeMode = document.getElementById("diodeMode");
+  const diodeControl = document.getElementById("diodeControl");
+  const capacitorValue = document.getElementById("capacitorValue");
+  const amplitude = document.getElementById("amplitude");
+  const frequency = document.getElementById("frequency");
+  const speed = document.getElementById("speed");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const resetBtn = document.getElementById("resetBtn");
+
+  const ampText = document.getElementById("ampText");
+  const freqText = document.getElementById("freqText");
+  const speedText = document.getElementById("speedText");
+  const vinText = document.getElementById("vinText");
+  const voutText = document.getElementById("voutText");
+  const iText = document.getElementById("iText");
+  const bulbText = document.getElementById("bulbText");
+
+  let running = true;
+  let simTime = 0;
+  let lastFrame = performance.now();
+
+  const history = {
+    vin: [],
+    voutRaw: [],
+    vout: []
+  };
+
+  let capacitorVoltage = 0;
+
+  const loadR = 220;       // bulb/load resistance in ohms
+  const seriesR = 80;      // ordinary resistor mode series resistor
+  const diodeDrop = 0.7;   // approximate silicon diode drop
+
+  function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
+
+  function resetSimulation(){
+    simTime = 0;
+    capacitorVoltage = 0;
+    history.vin.length = 0;
+    history.voutRaw.length = 0;
+    history.vout.length = 0;
+  }
+
+  function valuesAt(t){
+    const A = Number(amplitude.value);
+    const f = Number(frequency.value);
+    const source = sourceType.value;
+
+    let vin;
+    if(source === "dc"){
+      vin = A;
+    }else{
+      // Visual time is scaled so that CRO movement is readable in the browser.
+      vin = A * Math.sin(2 * Math.PI * f * t);
+    }
+
+    let vRaw;
+    if(componentType.value === "resistor"){
+      vRaw = vin * (loadR / (seriesR + loadR));
+    }else{
+      if(diodeMode.value === "forward"){
+        vRaw = vin > diodeDrop ? vin - diodeDrop : 0;
+      }else{
+        vRaw = vin < -diodeDrop ? vin + diodeDrop : 0;
+      }
+    }
+
+    const cMicro = Number(capacitorValue.value);
+    let vout = vRaw;
+
+    if(cMicro > 0){
+      // Simple capacitor smoothing model.
+      // Larger capacitor = slower discharge = smoother output.
+      const dt = 1/60;
+      const C = cMicro / 1000000;
+      const tau = loadR * C;
+      const discharge = Math.exp(-dt / Math.max(tau, 0.0001));
+
+      if(componentType.value === "resistor"){
+        // Across AC load, a capacitor softens sudden changes.
+        capacitorVoltage = capacitorVoltage * discharge + vRaw * (1 - discharge);
+      }else if(diodeMode.value === "forward"){
+        if(vRaw > capacitorVoltage) capacitorVoltage = vRaw;
+        else capacitorVoltage *= discharge;
+      }else{
+        if(vRaw < capacitorVoltage) capacitorVoltage = vRaw;
+        else capacitorVoltage *= discharge;
+      }
+      vout = capacitorVoltage;
+    }else{
+      capacitorVoltage = vRaw;
+    }
+
+    const current = vout / loadR;
+    return {vin, vRaw, vout, current};
+  }
+
+  function pushHistory(vals){
+    const maxPts = 240;
+    history.vin.push(vals.vin);
+    history.voutRaw.push(vals.vRaw);
+    history.vout.push(vals.vout);
+    while(history.vin.length > maxPts){
+      history.vin.shift();
+      history.voutRaw.shift();
+      history.vout.shift();
+    }
+  }
+
+  function line(x1,y1,x2,y2, color="#111827", width=5){
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1,y1);
+    ctx.lineTo(x2,y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function dot(x,y,color="#64748b"){
+    ctx.save();
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.arc(x,y,6,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function label(text,x,y,size=16,color="#111827",align="center"){
+    ctx.save();
+    ctx.fillStyle=color;
+    ctx.font=`${size}px Arial`;
+    ctx.textAlign=align;
+    ctx.textBaseline="middle";
+    ctx.fillText(text,x,y);
+    ctx.restore();
+  }
+
+  function roundRect(x,y,w,h,r,fill,stroke="#334155",lw=2){
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x,y,w,h,r);
+    ctx.fillStyle=fill;
+    ctx.fill();
+    ctx.strokeStyle=stroke;
+    ctx.lineWidth=lw;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGrid(x,y,w,h){
+    ctx.save();
+    roundRect(x,y,w,h,8,"#1f2933","#111827",3);
+    ctx.clip();
+    ctx.strokeStyle="#4b5563";
+    ctx.lineWidth=1;
+    for(let i=0;i<=10;i++){
+      const xx=x+i*w/10;
+      line(xx,y,xx,y+h,"#4b5563",1);
+    }
+    for(let j=0;j<=8;j++){
+      const yy=y+j*h/8;
+      line(x,yy,x+w,yy,"#4b5563",1);
+    }
+    line(x,y+h/2,x+w,y+h/2,"#6b7280",1.5);
+    line(x+w/2,y,x+w/2,y+h,"#6b7280",1.5);
+    ctx.restore();
+  }
+
+  function drawWave(x,y,w,h,data,scale, color="#39d353"){
+    if(data.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle=color;
+    ctx.lineWidth=3;
+    ctx.shadowColor=color;
+    ctx.shadowBlur=8;
+    ctx.beginPath();
+    data.forEach((v,i) => {
+      const xx = x + (i/(data.length-1))*w;
+      const yy = y + h/2 - clamp(v/scale,-1.2,1.2)*(h*0.38);
+      if(i===0) ctx.moveTo(xx,yy);
+      else ctx.lineTo(xx,yy);
+    });
+    ctx.stroke();
+
+    // moving trace point
+    const latest = data[data.length-1];
+    const px = x + w - 4;
+    const py = y + h/2 - clamp(latest/scale,-1.2,1.2)*(h*0.38);
+    ctx.shadowBlur=12;
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.arc(px,py,4,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCRO(x,y,title,data,scale){
+    // instrument body
+    roundRect(x,y,240,210,16,"#c9bdae","#4b4038",4);
+    ctx.save();
+    ctx.fillStyle="#5b5249";
+    ctx.beginPath();
+    ctx.moveTo(x+22,y);
+    ctx.lineTo(x+42,y-20);
+    ctx.lineTo(x+200,y-20);
+    ctx.lineTo(x+226,y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle="#2f2a25";
+    ctx.lineWidth=3;
+    ctx.stroke();
+    ctx.restore();
+
+    drawGrid(x+22,y+28,145,108);
+    drawWave(x+22,y+28,145,108,data,scale);
+
+    // knobs
+    for(let i=0;i<4;i++){
+      ctx.save();
+      ctx.fillStyle="#7f1d1d";
+      ctx.beginPath();
+      ctx.arc(x+205,y+28+i*38,10,0,Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle="#111827";
+      ctx.lineWidth=2;
+      ctx.stroke();
+      ctx.fillStyle="#ef4444";
+      ctx.beginPath();
+      ctx.arc(x+205,y+28+i*38,5,0,Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.fillStyle="#4b5563";
+    ctx.beginPath();
+    ctx.arc(x+58,y+172,22,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle="#111827";
+    ctx.lineWidth=3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x+168,y+172,24,0,Math.PI*2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    label("CRO",x+120,y+12,16,"#111827");
+    label(title,x+120,y+198,13,"#111827");
+  }
+
+  function drawSourceBox(x,y,vals){
+    roundRect(x,y,260,150,12,"#8e9583","#374151",3);
+    ctx.save();
+    ctx.fillStyle="#6b705f";
+    ctx.beginPath();
+    ctx.moveTo(x+260,y);
+    ctx.lineTo(x+310,y+28);
+    ctx.lineTo(x+310,y+126);
+    ctx.lineTo(x+260,y+150);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle="#374151";
+    ctx.lineWidth=3;
+    ctx.stroke();
+    ctx.restore();
+
+    // front panel
+    roundRect(x+14,y+18,222,112,8,"#d8d0bd","#4b5563",2);
+
+    // switch
+    ctx.save();
+    ctx.fillStyle="#b91c1c";
+    ctx.fillRect(x+30,y+34,18,24);
+    ctx.strokeStyle="#111827";
+    ctx.lineWidth=2;
+    ctx.strokeRect(x+30,y+34,18,24);
+    ctx.restore();
+
+    label("POWER",x+39,y+70,10,"#111827");
+
+    // dial
+    ctx.save();
+    ctx.fillStyle="#5b2a2a";
+    ctx.beginPath();
+    ctx.arc(x+116,y+78,32,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle="#111827";
+    ctx.lineWidth=4;
+    ctx.stroke();
+    ctx.fillStyle="#3f1d1d";
+    ctx.beginPath();
+    ctx.arc(x+116,y+78,22,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    // terminals
+    ctx.save();
+    ctx.fillStyle="#ef4444";
+    ctx.beginPath();
+    ctx.arc(x+205,y+82,8,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#111827";
+    ctx.beginPath();
+    ctx.arc(x+205,y+108,8,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    label("AC / DC SUPPLY",x+125,y+22,13,"#111827");
+    label(`${sourceType.value.toUpperCase()}  ${Number(amplitude.value)} V`,x+126,y+123,13,"#111827");
+  }
+
+  function drawDiode(x,y,mode){
+    // terminals
+    line(x-46,y,x-16,y,"#111827",5);
+    line(x+16,y,x+46,y,"#111827",5);
+
+    ctx.save();
+    ctx.fillStyle="#f8fafc";
+    ctx.strokeStyle="#111827";
+    ctx.lineWidth=3;
+
+    if(mode === "forward"){
+      ctx.beginPath();
+      ctx.moveTo(x-16,y-20);
+      ctx.lineTo(x-16,y+20);
+      ctx.lineTo(x+14,y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      line(x+16,y-22,x+16,y+22,"#111827",4);
+      label("A",x-32,y-24,12);
+      label("K",x+32,y-24,12);
+    }else{
+      ctx.beginPath();
+      ctx.moveTo(x+16,y-20);
+      ctx.lineTo(x+16,y+20);
+      ctx.lineTo(x-14,y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      line(x-16,y-22,x-16,y+22,"#111827",4);
+      label("K",x-32,y-24,12);
+      label("A",x+32,y-24,12);
+    }
+
+    ctx.restore();
+    label(mode === "forward" ? "Forward Diode" : "Reverse Diode",x,y+42,13,"#1f2937");
+  }
+
+  function drawResistor(x,y){
+    line(x-50,y,x-32,y,"#111827",5);
+    ctx.save();
+    ctx.strokeStyle="#111827";
+    ctx.lineWidth=4;
+    ctx.lineJoin="round";
+    ctx.beginPath();
+    ctx.moveTo(x-32,y);
+    for(let i=0;i<6;i++){
+      const xx = x-24+i*10;
+      const yy = i%2===0 ? y-13 : y+13;
+      ctx.lineTo(xx,yy);
+    }
+    ctx.lineTo(x+32,y);
+    ctx.stroke();
+    ctx.restore();
+    line(x+32,y,x+50,y,"#111827",5);
+    label("Ordinary Resistor",x,y+42,13,"#1f2937");
+  }
+
+  function drawCapacitor(x,y,cMicro){
+    if(cMicro <= 0) return;
+    line(x,y-50,x,y-18,"#111827",5);
+    line(x,y+18,x,y+50,"#111827",5);
+    line(x-24,y-18,x+24,y-18,"#111827",5);
+    line(x-24,y+18,x+24,y+18,"#111827",5);
+    label(`${cMicro} µF`,x+62,y,14,"#111827","left");
+    label("Filter Capacitor",x,y+74,13,"#1f2937");
+  }
+
+  function drawBulb(x,y,onLevel){
+    // base board
+    roundRect(x-90,y+48,180,20,4,"#1f2937","#111827",2);
+    line(x-68,y+50,x-68,y+14,"#6b7280",5);
+    line(x+68,y+50,x+68,y+14,"#6b7280",5);
+    dot(x-68,y+14,"#64748b");
+    dot(x+68,y+14,"#64748b");
+
+    // bulb holder
+    roundRect(x-24,y+22,48,28,6,"#6b7280","#374151",2);
+
+    // glow
+    if(onLevel > 0.03){
+      const glow = clamp(onLevel,0,1);
+      const grad = ctx.createRadialGradient(x,y,8,x,y,72 + glow*45);
+      grad.addColorStop(0,`rgba(255,230,120,${0.80*glow})`);
+      grad.addColorStop(.35,`rgba(250,204,21,${0.45*glow})`);
+      grad.addColorStop(1,"rgba(250,204,21,0)");
+      ctx.save();
+      ctx.fillStyle=grad;
+      ctx.beginPath();
+      ctx.arc(x,y,95,0,Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // glass
+    ctx.save();
+    const glass = ctx.createRadialGradient(x-10,y-12,5,x,y,34);
+    glass.addColorStop(0,"#ffffff");
+    glass.addColorStop(1,onLevel>0.03 ? "#fde68a" : "#f1f5f9");
+    ctx.fillStyle=glass;
+    ctx.strokeStyle="#64748b";
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.arc(x,y,30,0,Math.PI*2);
+    ctx.fill();
+    ctx.stroke();
+
+    // filament
+    ctx.strokeStyle= onLevel > .03 ? "#f59e0b" : "#94a3b8";
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.moveTo(x-14,y+4);
+    ctx.quadraticCurveTo(x-7,y-8,x,y+4);
+    ctx.quadraticCurveTo(x+7,y+16,x+14,y+4);
+    ctx.stroke();
+    ctx.restore();
+
+    label("Bulb / Load",x,y+91,14,"#111827");
+  }
+
+  function drawElectronFlow(points, level, positive=true){
+    if(level <= .02) return;
+    ctx.save();
+    const count = Math.round(10 + level * 18);
+    const totalSegments = points.length - 1;
+
+    for(let k=0;k<count;k++){
+      let phase = (simTime*0.9*Number(speed.value) + k/count) % 1;
+      if(!positive) phase = 1 - phase;
+      const segFloat = phase * totalSegments;
+      const s = Math.floor(segFloat);
+      const local = segFloat - s;
+      const p1 = points[s];
+      const p2 = points[Math.min(s+1, points.length-1)];
+      const x = p1.x + (p2.x-p1.x)*local;
+      const y = p1.y + (p2.y-p1.y)*local;
+
+      ctx.fillStyle = "rgba(37,99,235,.75)";
+      ctx.beginPath();
+      ctx.arc(x,y,3.5,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawCircuit(vals){
+    const topY = 235;
+    const bottomY = 555;
+    const leftNodeX = 315;
+    const rightNodeX = 825;
+
+    // source
+    drawSourceBox(330,355,vals);
+
+    // wires based on the uploaded style
+    line(leftNodeX,bottomY,1045,bottomY);
+    line(leftNodeX,topY,leftNodeX,bottomY);
+    line(leftNodeX,topY,430,topY);
+    line(555,topY,rightNodeX,topY);
+    line(rightNodeX,topY,rightNodeX,430);
+    line(rightNodeX,430,895,430);
+    line(985,430,1045,430);
+    line(1045,430,1045,bottomY);
+
+    // source to circuit connection
+    line(505,505,505,bottomY);
+    line(505,bottomY,leftNodeX,bottomY);
+    line(545,478,545,topY);
+    line(545,topY,555,topY);
+
+    // component on top wire
+    if(componentType.value === "diode"){
+      drawDiode(492,topY,diodeMode.value);
+    }else{
+      drawResistor(492,topY);
+    }
+
+    // load / bulb
+    const absI = Math.abs(vals.current);
+    const glow = clamp(absI / 0.065, 0, 1);
+    drawBulb(940,405,glow);
+
+    // capacitor across load
+    const cMicro = Number(capacitorValue.value);
+    if(cMicro > 0){
+      drawCapacitor(790,488,cMicro);
+      line(790,438,790,430);
+      line(790,538,790,bottomY);
+      dot(790,430,"#64748b");
+      dot(790,bottomY,"#64748b");
+    }
+
+    // CRO leads, similar placement
+    line(90,470,leftNodeX,470,"#111827",4);
+    line(90,545,leftNodeX,545,"#111827",4);
+    line(92,470,92,420,"#111827",4);
+    line(92,545,92,510,"#111827",4);
+
+    line(1120,470,1045,470,"#111827",4);
+    line(1120,545,1045,545,"#111827",4);
+    line(1120,470,1120,420,"#111827",4);
+    line(1120,545,1120,510,"#111827",4);
+
+    // probe tips
+    ctx.save();
+    ctx.strokeStyle="#ef4444";
+    ctx.lineWidth=4;
+    ctx.beginPath();
+    ctx.moveTo(90,420);
+    ctx.lineTo(76,446);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(1120,420);
+    ctx.lineTo(1106,446);
+    ctx.stroke();
+    ctx.restore();
+
+    dot(leftNodeX,topY,"#64748b");
+    dot(leftNodeX,bottomY,"#64748b");
+    dot(rightNodeX,topY,"#64748b");
+    dot(rightNodeX,430,"#64748b");
+    dot(1045,430,"#64748b");
+    dot(1045,bottomY,"#64748b");
+
+    // flow dots
+    const path = [
+      {x:leftNodeX,y:bottomY},
+      {x:leftNodeX,y:topY},
+      {x:430,y:topY},
+      {x:555,y:topY},
+      {x:rightNodeX,y:topY},
+      {x:rightNodeX,y:430},
+      {x:895,y:430},
+      {x:985,y:430},
+      {x:1045,y:430},
+      {x:1045,y:bottomY},
+      {x:leftNodeX,y:bottomY}
+    ];
+    drawElectronFlow(path, glow, vals.current >= 0);
+
+    // labels
+    label("Input CRO",150,38,18,"#111827");
+    label("Output CRO",1050,38,18,"#111827");
+    label("Input waveform from source",150,250,13,"#475569");
+    label("Output waveform across load",1050,250,13,"#475569");
+
+    const modeText = componentType.value === "resistor"
+      ? "Mode: Ordinary resistor only"
+      : `Mode: Diode ${diodeMode.value === "forward" ? "forward bias" : "reverse bias"}`;
+    const capText = cMicro > 0 ? `Capacitor: ${cMicro} µF connected across load` : "Capacitor: not connected";
+    label(modeText,600,76,17,"#111827");
+    label(capText,600,103,15,"#475569");
+
+    // polarity indication at load
+    const polarity = vals.vout > 0.2 ? "+ output" : vals.vout < -0.2 ? "- output" : "no output";
+    label(polarity,940,315,15, vals.vout > .2 ? "#16a34a" : vals.vout < -.2 ? "#dc2626" : "#64748b");
+  }
+
+  function drawLegend(vals){
+    const x=32, y=610;
+    roundRect(x,y,1136,46,12,"rgba(255,255,255,.72)","#cbd5e1",1.5);
+    const cMicro = Number(capacitorValue.value);
+    const explanations = [];
+
+    if(sourceType.value === "ac") explanations.push("AC input alternates between positive and negative half-cycles.");
+    else explanations.push("DC input stays at a constant positive voltage.");
+
+    if(componentType.value === "diode"){
+      if(diodeMode.value === "forward") explanations.push("Forward diode passes the positive half-cycle.");
+      else explanations.push("Reverse diode passes the negative half-cycle.");
+    }else{
+      explanations.push("Ordinary resistor does not rectify the waveform.");
+    }
+
+    if(cMicro > 0) explanations.push("Capacitor smooths the output ripple.");
+    else explanations.push("No capacitor means the output follows the rectified waveform.");
+
+    label(explanations.join("  "),600,633,15,"#334155");
+  }
+
+  function render(){
+    const vals = valuesAt(simTime);
+    pushHistory(vals);
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // background
+    const bg = ctx.createLinearGradient(0,0,0,canvas.height);
+    bg.addColorStop(0,"#dbeafe");
+    bg.addColorStop(1,"#eef5ff");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // CROs
+    const scale = Math.max(5, Number(amplitude.value));
+    drawCRO(38,72,"Input CRO",history.vin,scale);
+    drawCRO(922,72,"Output CRO",history.vout,scale);
+
+    drawCircuit(vals);
+    drawLegend(vals);
+
+    // numeric readout
+    vinText.textContent = vals.vin.toFixed(2);
+    voutText.textContent = vals.vout.toFixed(2);
+    iText.textContent = (vals.current*1000).toFixed(2);
+
+    const on = Math.abs(vals.current) > 0.008;
+    bulbText.textContent = on ? "ON" : "OFF";
+    bulbText.style.color = on ? "#16a34a" : "#dc2626";
+
+    diodeControl.style.opacity = componentType.value === "diode" ? "1" : ".45";
+    diodeMode.disabled = componentType.value !== "diode";
+  }
+
+  function animate(now){
+    const dt = Math.min((now-lastFrame)/1000, 0.06);
+    lastFrame = now;
+
+    if(running){
+      const visualSpeed = Number(speed.value);
+      simTime += dt * visualSpeed * 0.025; // readable CRO time scale
+    }
+
+    render();
+    requestAnimationFrame(animate);
+  }
+
+  function syncLabels(){
+    ampText.textContent = amplitude.value;
+    freqText.textContent = frequency.value;
+    speedText.textContent = Number(speed.value).toFixed(1);
+  }
+
+  [sourceType, componentType, diodeMode, capacitorValue, amplitude, frequency, speed].forEach(el => {
+    el.addEventListener("input", () => {
+      syncLabels();
+      if(el === capacitorValue || el === sourceType || el === componentType || el === diodeMode){
+        capacitorVoltage = 0;
+      }
+    });
+  });
+
+  pauseBtn.addEventListener("click", () => {
+    running = !running;
+    pauseBtn.textContent = running ? "Pause" : "Resume";
+  });
+
+  resetBtn.addEventListener("click", () => {
+    resetSimulation();
+  });
+
+  syncLabels();
+  resetSimulation();
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
